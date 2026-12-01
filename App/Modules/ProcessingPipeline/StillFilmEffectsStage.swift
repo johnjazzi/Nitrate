@@ -53,7 +53,8 @@ final class StillFilmEffectsStage {
     /// holds at white and keeps its full-intensity halo.
     func applyHalation(source: MTLTexture, commandQueue: MTLCommandQueue,
                        config: FilmStockConfig, sceneLiftStops: Float = 0,
-                       halationHeadroom: Float? = nil) -> MTLTexture? {
+                       halationHeadroom: Float? = nil,
+                       developmentLiftStops: Float = SystemExposureScheme.developLiftStops) -> MTLTexture? {
         guard source.pixelFormat == .rgba16Float else { return nil }
         return spatial.applyHalation(source: source, commandQueue: commandQueue,
                                      strength: config.effectiveHalationStrength * config.effectiveStillHalationScale,
@@ -61,9 +62,10 @@ final class StillFilmEffectsStage {
                                      layerScale: config.halationTint,
                                      diffusion: config.effectiveStillDiffusion,
                                      sceneLiftStops: sceneLiftStops,
+                                     frameCaptureStops: -developmentLiftStops,
                                      halationHeadroom: halationHeadroom,
                                      exposureStops: Float(config.effectivePushPull.stops.stops),
-                                     postEmulsionStops: SystemExposureScheme.developLiftStops,
+                                     postEmulsionStops: developmentLiftStops,
                                      width: source.width, height: source.height)
     }
 

@@ -151,10 +151,11 @@ final class SpatialEffectsStage {
     /// darker than the picture (−1), and a still whose decode was lifted N stops
     /// is measured N stops above that (−1 + N). This one additive offset replaces
     /// the multiplicative knee and reference scaling the model used to need, and
-    /// it is the only place the two paths differ.
-    static func frameWhiteStops(sceneLiftStops: Float) -> Float {
+    /// it is the only place the two paths differ. Native flash uses no ambient hold.
+    static func frameWhiteStops(sceneLiftStops: Float,
+                                captureStops: Float = SystemExposureScheme.captureStops) -> Float {
         let lift = sceneLiftStops.isFinite ? max(-8, min(8, sceneLiftStops)) : 0
-        let capture = SystemExposureScheme.captureStops.isFinite ? SystemExposureScheme.captureStops : 0
+        let capture = captureStops.isFinite ? captureStops : 0
         return capture + lift
     }
 
@@ -266,6 +267,7 @@ final class SpatialEffectsStage {
         layerScale: SIMD3<Float>,
         diffusion: DiffusionSettings = .disabled,
         sceneLiftStops: Float = 0,
+        frameCaptureStops: Float = SystemExposureScheme.captureStops,
         /// The per-layer onsets to measure against instead of the stage's own
         /// constants, in stops above diffuse white, for the debug sheet's dials.
         /// Nil on every shipping path: the onsets are a rule there, not a
@@ -401,7 +403,7 @@ final class SpatialEffectsStage {
             // the onsets above — and the diffuse white the bucket knots are
             // measured in — are read on one scale whatever the capture held
             // under or the decode lifted.
-            var frameWhite = Self.frameWhiteStops(sceneLiftStops: sceneLiftStops)
+            var frameWhite = Self.frameWhiteStops(sceneLiftStops: sceneLiftStops, captureStops: frameCaptureStops)
             var split = UInt32(blurred ? 1 : 0)
             prepareEncoder.setComputePipelineState(scene == nil ? halationMaskPipeline : scenePreparePipeline)
             prepareEncoder.setTexture(source, index: 0)
