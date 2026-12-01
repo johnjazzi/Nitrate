@@ -160,11 +160,13 @@ final class StillFilmRenderResources {
     }
 
     func halation(_ source: CIImage, sceneLiftStops: Float = 0,
-                  halationHeadroom: Float? = nil) throws -> CIImage {
+                  halationHeadroom: Float? = nil,
+                  developmentLiftStops: Float = SystemExposureScheme.developLiftStops) throws -> CIImage {
         let input = try texture(source)
         guard let result = effects.applyHalation(source: input, commandQueue: queue, config: config,
                                                  sceneLiftStops: sceneLiftStops,
-                                                 halationHeadroom: halationHeadroom) else {
+                                                 halationHeadroom: halationHeadroom,
+                                                 developmentLiftStops: developmentLiftStops) else {
             throw RenderError.stageFailed("photo-halation", "Still halation failed")
         }
         return try image(result)

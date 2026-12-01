@@ -4,7 +4,7 @@ import ImageIO
 import UniformTypeIdentifiers
 import Foundation
 
-/// Development-only still renderer. Exposure gain is intentionally uncalibrated (1.0).
+/// Development-only still renderer.
 enum DevelopmentPhotoRenderer {
     static func render(originalDNG: URL, stockID: String, resourcesURL: URL? = nil,
                        gauge: PrintGauge = .neutral, seed: UInt32 = 0, cropZoom: Double = 1,
@@ -46,10 +46,11 @@ enum DevelopmentPhotoRenderer {
         // the brightness of the Log 2 take from the same shot. Halation has to
         // know about that lift, or every lit surface in the frame reads as
         // superwhite and the whole photo blooms (measured: +2.99 EV on ProRAW).
+        let capture = PhotoDeliveryMetadata.capture(fromDNG: originalDNG)
         let finished = try develop(linearImage: oriented, film: film,
                                    sceneLiftStops: decodedRAW.sceneLiftStops,
                                    halationHeadroom: decodedRAW.halationHeadroom,
-                                   resourcesURL: resourcesURL)
+                                   capture: capture, resourcesURL: resourcesURL)
         // LUT output is Rec.709 gamma 2.4. Decode it before the final sRGB encoding.
         let linear709 = try FilmOutputDisplayConverter.linearImage(fromGamma24: finished)
         guard let srgb = CGColorSpace(name: CGColorSpace.sRGB) else { throw RenderError.decode("sRGB unavailable") }
@@ -63,7 +64,6 @@ enum DevelopmentPhotoRenderer {
         }
         // Deliver the same Nitrate tags a movie carries; the shared payload is
         // built from the same recipe the movie writer uses.
-        let capture = PhotoDeliveryMetadata.capture(fromDNG: originalDNG)
         var properties: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: 0.94]
         for (key, value) in try PhotoDeliveryMetadata.properties(
             config: film.config, capture: capture,
@@ -91,10 +91,12 @@ enum DevelopmentPhotoRenderer {
     /// is anchored to what this file carries rather than to Apple Log 2's 8x.
     static func develop(linearImage: CIImage, film: StillFilmRenderResources,
                         sceneLiftStops: Float = 0, halationHeadroom: Float? = nil,
+                        capture: PhotoDeliveryMetadata.StillCapture = .init(),
                         resourcesURL: URL? = nil) throws -> CIImage {
         let prepared = try RAWToLog2Stage.apply(linearImage)
         let halated = try film.halation(prepared, sceneLiftStops: sceneLiftStops,
-                                        halationHeadroom: halationHeadroom)
+                                        halationHeadroom: halationHeadroom,
+                                        developmentLiftStops: capture.developmentLiftStops)
         let graded = try film.grade(halated, resourcesURL: resourcesURL)
         return try film.glowAndGrain(graded)
     }

@@ -34,6 +34,22 @@ enum PhotoDeliveryMetadata {
         /// an absent record is not the same statement as "the lamp was off".
         var flash: FlashRecord? = nil
 
+        /// Standalone iPhone DNGs can retain proof of firing but lack our sidecar.
+        /// This is used for rendering only; it does not invent a flash request or power.
+        var iPhoneDNGFlashFired: Bool = false
+
+        var developmentLiftStops: Float {
+            let nativeFlashFired: Bool
+            if let flash {
+                nativeFlashFired = flash.mode == .native && flash.resolved == true && !flash.wasRefused
+            } else {
+                nativeFlashFired = iPhoneDNGFlashFired
+            }
+            // Native flash owns the shot exposure. Don't repay the one-stop
+            // ambient hold when the camera exposed the frame for flash.
+            return nativeFlashFired ? 0 : SystemExposureScheme.developLiftStops
+        }
+
         /// `1/500` from 0.002 s. Nil for a missing or non-finite value.
         var shutterDenominator: Int? {
             guard let exposureSeconds, exposureSeconds.isFinite, exposureSeconds > 0 else { return nil }
@@ -73,7 +89,19 @@ enum PhotoDeliveryMetadata {
         return StillCapture(exposureSeconds: exposure, iso: iso,
                             fNumber: fNumber, lensModel: lens.flatMap { $0.isEmpty ? nil : $0 },
                             focalLengthMM: focalLength, orientation: orientation,
-                            flash: flashRecord(besideDNG: url))
+                            flash: flashRecord(besideDNG: url),
+                            iPhoneDNGFlashFired: iPhoneDNGFlashFired(in: properties,
+                                type: CGImageSourceGetType(source) as String?))
+    }
+
+    static func iPhoneDNGFlashFired(in properties: [CFString: Any], type: String?) -> Bool {
+        guard type == "com.adobe.raw-image",
+              let tiff = properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any],
+              tiff[kCGImagePropertyTIFFMake] as? String == "Apple",
+              let model = tiff[kCGImagePropertyTIFFModel] as? String, model.hasPrefix("iPhone"),
+              let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
+              let flash = (exif[kCGImagePropertyExifFlash] as? NSNumber)?.intValue else { return false }
+        return (0...Int(UInt16.max)).contains(flash) && (flash & 1) == 1
     }
 
     /// The lamp evidence the capture wrote next to the DNG.

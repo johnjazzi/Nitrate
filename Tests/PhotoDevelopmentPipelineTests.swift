@@ -141,8 +141,11 @@ struct PhotoDevelopmentPipelineTests {
         #expect(SpatialEffectsStage.halationOnsets() == SpatialEffectsStage.authoredOnsets)
     }
 
-    @Test func nativeFlashUsesItsMeteredExposureWithoutTheAmbientStillLift() {
-        #expect(RAWPhotoDecoder.exposureEV(for: .nativePhoto(requested: true, resolved: true)) == 0)
+    @Test func nativeFlashRepaymentFollowsResolvedFiring() {
+        let fired = PhotoDeliveryMetadata.StillCapture(flash: .nativePhoto(requested: true, resolved: true))
+        #expect(fired.developmentLiftStops == 0)
+        #expect(SpatialEffectsStage.frameWhiteStops(sceneLiftStops: 2.988,
+            captureStops: -fired.developmentLiftStops) == 2.988)
         let controls: [FlashRecord?] = [nil, .off,
             .nativePhoto(requested: true, resolved: false),
             .nativePhoto(requested: true, resolved: nil),
@@ -154,10 +157,57 @@ struct PhotoDevelopmentPipelineTests {
             FlashRecord(mode: .rear, intensityPercent: 100),
             FlashRecord(mode: .continuous, intensityPercent: 100)]
         for record in controls {
-            #expect(RAWPhotoDecoder.exposureEV(for: record) == RAWPhotoDecoder.baseExposureEV)
+            let capture = PhotoDeliveryMetadata.StillCapture(flash: record, iPhoneDNGFlashFired: record != nil)
+            #expect(capture.developmentLiftStops == SystemExposureScheme.developLiftStops)
         }
         #expect(RAWPhotoDecoder.sceneLiftStops(baselineExposure: 2.988, exposureEV: 0) == 2.988)
         #expect(RAWPhotoDecoder.sceneLiftStops(baselineExposure: 0, exposureEV: 0) == 0)
+    }
+
+    @Test func onlyFiredNativeFlashDevelopsWithoutTheExtraStop() throws {
+        let space = try #require(CGColorSpace(name: CGColorSpace.extendedLinearSRGB))
+        let color = try #require(CIColor(red: 0.28, green: 0.20, blue: 0.15, alpha: 1, colorSpace: space))
+        let bounds = CGRect(x: 0, y: 0, width: 64, height: 64)
+        let input = CIImage(color: color).cropped(to: bounds)
+        let film = try StillFilmRenderResources(stockID: "kodak5207", gauge: .thirtyFiveMillimetre,
+            seed: 42, bundle: Bundle(for: BundleToken.self))
+        func pixels(_ record: FlashRecord?) throws -> [UInt8] {
+            let image = try DevelopmentPhotoRenderer.develop(linearImage: input, film: film,
+                capture: .init(flash: record))
+            var bytes = [UInt8](repeating: 0, count: 64 * 64 * 4)
+            film.context.render(image, toBitmap: &bytes, rowBytes: 64 * 4, bounds: bounds,
+                                format: .RGBA8, colorSpace: space)
+            return bytes
+        }
+        let ambient = try pixels(nil)
+        let native = try pixels(.nativePhoto(requested: true, resolved: true))
+        func averageGreen(_ bytes: [UInt8]) -> Double {
+            let total = stride(from: 1, to: bytes.count, by: 4).reduce(0) { $0 + Int(bytes[$1]) }
+            return Double(total) / Double(bytes.count / 4)
+        }
+        #expect(averageGreen(ambient) - averageGreen(native) > 10,
+                "A fired native flash must not get the ambient develop lift")
+        let controls: [FlashRecord] = [.off, .nativePhoto(requested: true, resolved: nil),
+            .nativePhoto(requested: true, resolved: false), FlashRecord(mode: .front, intensityPercent: 100)]
+        for record in controls {
+            let matchesAmbient = try pixels(record) == ambient
+            #expect(matchesAmbient)
+        }
+    }
+
+    @Test func sidecarlessiPhoneRAWChecksTheExifFiringBit() {
+        func properties(flash: Int, model: String = "iPhone 18 Pro") -> [CFString: Any] {
+            [kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFMake: "Apple", kCGImagePropertyTIFFModel: model],
+             kCGImagePropertyExifDictionary: [kCGImagePropertyExifFlash: flash]]
+        }
+        let type = "com.adobe.raw-image"
+        #expect(PhotoDeliveryMetadata.iPhoneDNGFlashFired(in: properties(flash: 9), type: type))
+        #expect(!PhotoDeliveryMetadata.iPhoneDNGFlashFired(in: properties(flash: 16), type: type))
+        #expect(!PhotoDeliveryMetadata.iPhoneDNGFlashFired(in: properties(flash: 9), type: "public.jpeg"))
+        #expect(!PhotoDeliveryMetadata.iPhoneDNGFlashFired(in: properties(flash: 9, model: "Other"), type: type))
+        let fallback = PhotoDeliveryMetadata.StillCapture(iPhoneDNGFlashFired: true)
+        #expect(fallback.developmentLiftStops == 0)
+        #expect(fallback.flash == nil, "EXIF must not invent a Nitrate capture receipt")
     }
 
     /// A DNG offers the DNG-tagged decoder version; a NEF, ARW or CR2 offers its

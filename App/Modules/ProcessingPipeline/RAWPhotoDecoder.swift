@@ -64,14 +64,6 @@ final class RAWPhotoDecoder {
     /// orange.
     static let baseExposureEV: Float = 0
 
-    static func exposureEV(for flash: FlashRecord?) -> Float {
-        guard let flash, flash.mode == .native, flash.resolved == true, !flash.wasRefused else {
-            return baseExposureEV
-        }
-        // Native flash already meters the shot; do not add the ambient still lift.
-        return 0
-    }
-
     /// Total stops the film stages see this frame lifted by: the capture's own
     /// `BaselineExposure` plus the still base exposure above.
     static func sceneLiftStops(baselineExposure: Float, exposureEV: Float = baseExposureEV) -> Float {
@@ -136,7 +128,7 @@ final class RAWPhotoDecoder {
             raw.scaleFactor = Float(min(1, CGFloat(maximumDimension) / longest))
         }
         let capture = PhotoDeliveryMetadata.capture(fromDNG: url)
-        let exposureEV = Self.exposureEV(for: capture.flash)
+        let exposureEV = Self.baseExposureEV
         raw.exposure = exposureEV
         // `baselineExposure` is deliberately NOT zeroed: the DNG's BaselineExposure
         // is the capture's exposure compensation (measured +0.98 EV and +2.49 EV on
