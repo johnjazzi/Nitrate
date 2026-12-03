@@ -436,6 +436,14 @@ struct ContentView: View {
 
                 cameraNoticeOverlay(in: geometry)
 
+                if !isDevelopMode, let message = cameraViewModel.cameraUnavailableMessage,
+                   let bounds = boundedPreviewRect(in: geometry) {
+                    cameraUnavailablePanel(message)
+                        .frame(maxWidth: min(bounds.width, 360), maxHeight: bounds.height)
+                        .clipped()
+                        .position(x: bounds.midX, y: bounds.midY)
+                }
+
                 errorOverlays
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
@@ -642,9 +650,8 @@ struct ContentView: View {
             cameraViewModel.showNotice(message, severity: .error, kind: .renderFailed)
         }
         .onChange(of: cameraViewModel.errorMessage) { _, message in
-            // Non-blocking failures become notices so every warning has one
-            // home; the banner is reserved for a camera that cannot run at all.
-            guard let message, !cameraViewModel.isBlockingErrorMessage else { return }
+            // Startup failure has a standing panel in the viewfinder instead.
+            guard let message, message != cameraViewModel.cameraUnavailableMessage else { return }
             cameraViewModel.showNotice(
                 message, severity: .error,
                 kind: message.contains("space") ? .storage : .operationFailed)
@@ -1652,9 +1659,10 @@ struct ContentView: View {
     }
 
     private func cameraModeRefusal(_ mode: CameraMode) -> String? {
-        // Video → Develop changes only the UI. Leaving Photo still switches
-        // the camera graph and must pass the full readiness check.
-        let requiresCameraReady = mode != .develop || cameraMode.selected == .photo
+        // Video → Develop is UI-only. So is returning to the unavailable
+        // viewfinder to reach Settings. Photo transitions still need a graph.
+        let involvesPhoto = cameraMode.selected == .photo || mode == .photo
+        let requiresCameraReady = involvesPhoto || (mode == .video && cameraViewModel.cameraUnavailableMessage == nil)
         if let reason = cameraViewModel.shootingModeGate.reason(requiresCameraReady: requiresCameraReady) {
             return reason
         }
@@ -1876,13 +1884,6 @@ struct ContentView: View {
 
     private var errorOverlays: some View {
         Group {
-            if !isDevelopMode, let error = cameraViewModel.errorMessage,
-               cameraViewModel.isBlockingErrorMessage {
-                VStack {
-                    cameraErrorBanner(error)
-                    Spacer()
-                }
-            }
             // A durable queue failure is the one message that still needs its own
             // banner: it has a Resume action and blocks delivery. Every other
             // warning and error is a camera notice, so there is one place to look.
@@ -1926,23 +1927,22 @@ struct ContentView: View {
             .allowsHitTesting(false)
     }
 
-    private func cameraErrorBanner(_ message: String) -> some View {
-        HStack {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
-                .cameraUpright()
-            Text(message).foregroundStyle(.white).font(NitrateTypography.font(.caption))
-                .cameraUpright()
-            Spacer()
-            Button(action: cameraViewModel.dismissError) {
-                Image(systemName: "xmark.circle.fill").foregroundStyle(.white.opacity(0.7))
-                    .cameraUpright()
-            }
+    private func cameraUnavailablePanel(_ message: String) -> some View {
+        VStack(spacing: 8) {
+            Text("Camera unavailable")
+                .font(NitrateTypography.font(.headline))
+                .accessibilityAddTraits(.isHeader)
+            Text(message)
+                .font(NitrateTypography.font(.caption))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button("Open Develop") { selectCameraMode(.develop) }
+                .buttonStyle(.bordered)
+                .disabled(!canSelectCameraMode(.develop))
+                .accessibilityIdentifier("camera.unavailable.openDevelop")
         }
-        .padding(12)
-        .background(.black.opacity(0.8))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
         .padding(.horizontal, 16)
-        .padding(.top, 8)
+        .cameraUpright()
     }
 
     private func renderErrorBanner(_ message: String) -> some View {

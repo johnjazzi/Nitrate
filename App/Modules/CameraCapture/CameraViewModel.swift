@@ -100,15 +100,9 @@ final class CameraViewModel {
     /// every repeat is the compact flag.
     private var noticeEmphasis = CameraNoticeEmphasisPolicy()
 
-    /// True only for a message that means the camera itself is unusable, which
-    /// keeps the blocking banner. Everything else is a notice: the operator can
-    /// still frame, and the message should not sit over the viewfinder.
-    var isBlockingErrorMessage: Bool {
-        guard let errorMessage else { return false }
-        return errorMessage.hasPrefix("Camera access denied")
-            || errorMessage.hasPrefix("Camera access is required")
-            || errorMessage.hasPrefix("Unknown camera authorization status")
-    }
+    /// Startup failure stays visible until the camera recovers. It is not a
+    /// transient capture notice and does not gate camera-independent navigation.
+    private(set) var cameraUnavailableMessage: String?
 
     /// Post a notice. The message is the operator's text; severity decides how
     /// long it stands and what the flag looks like, and the kind decides whether
@@ -454,10 +448,6 @@ final class CameraViewModel {
     private func requestCameraAccess(generation: UInt64) {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized:
-            if errorMessage == "Camera access denied. Enable it in Settings."
-                || errorMessage == "Camera access is required to record video." {
-                errorMessage = nil
-            }
             configureAndStart(generation: generation)
         case .notDetermined:
             AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
@@ -467,14 +457,14 @@ final class CameraViewModel {
                     if granted {
                         self.configureAndStart(generation: generation)
                     } else {
-                        self.errorMessage = "Camera access is required to record video."
+                        self.cameraStartupFailed("Allow camera access in device Settings to capture.")
                     }
                 }
             }
         case .denied, .restricted:
-            errorMessage = "Camera access denied. Enable it in Settings."
+            cameraStartupFailed("Camera access is off. You can allow it in device Settings.")
         @unknown default:
-            errorMessage = "Unknown camera authorization status."
+            cameraStartupFailed("Camera access is unavailable.")
         }
     }
 
@@ -497,13 +487,35 @@ final class CameraViewModel {
                 return
             }
             if let error {
-                self.errorMessage = error.localizedDescription
+                self.trace("configure-failed \(error.localizedDescription)")
+                let message: String
+                switch error as? CameraError {
+                case .appleLog2NotSupported, .captureFormatUnavailable:
+                    message = "This camera doesn’t offer a capture format Nitrate can use."
+                default:
+                    message = error.localizedDescription
+                }
+                self.cameraStartupFailed(message)
                 return
             }
+            if self.errorMessage == self.cameraUnavailableMessage { self.errorMessage = nil }
+            self.cameraUnavailableMessage = nil
             self.cameraConfigured = true
             self.refreshFrameRateEligibility()
             self.startSession()
         }
+    }
+
+    private func cameraStartupFailed(_ message: String) {
+        // No successful configuration means startSession won't run and there
+        // won't be a profile-install callback to release the startup flag.
+        cameraConfigured = false
+        captureProfileWatchdog?.cancel()
+        captureProfileWatchdog = nil
+        isChangingCaptureProfile = false
+        cameraUnavailableMessage = message
+        errorMessage = message
+        trace("camera-startup-unavailable")
     }
 
     /// Runs on the main queue once the session has been configured.
@@ -1362,6 +1374,7 @@ final class CameraViewModel {
     /// Recomputed when the observed lens/rate changes, including startup and
     /// session-boundary resets. Never offers a UHD placeholder without evidence.
     var availableCaptureFormats: [CaptureFormat] {
+        guard cameraUnavailableMessage == nil else { return [] }
         let device = AVCaptureDevice.default(activeLens.deviceType, for: .video, position: activeLens.position)
         return CaptureFormatAvailability.availableFormats(on: device, fps: Double(sessionFrameRate.fps))
     }
@@ -1371,6 +1384,7 @@ final class CameraViewModel {
     /// a geometry this device cannot deliver, and silently keeping the old one
     /// would mislabel the file.
     func applyCaptureFormatPreference() {
+        guard cameraUnavailableMessage == nil else { return }
         let available = availableCaptureFormats
         guard !available.isEmpty else {
             showNotice("No native capture format is available for this camera and frame rate.", severity: .warning)
@@ -2203,10 +2217,6 @@ final class CameraViewModel {
     private func stopShutterPriorityLoop() {
         shutterPriorityTimer?.invalidate()
         shutterPriorityTimer = nil
-    }
-
-    func dismissError() {
-        errorMessage = nil
     }
 
     // MARK: - Free Space

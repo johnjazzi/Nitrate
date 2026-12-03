@@ -26,6 +26,27 @@ class PhotoFieldWiringTests(unittest.TestCase):
         self.assertIn('guard !captureBusy, !cameraViewModel.isPhotoCaptureBusy', action)
         self.assertNotIn('canChangeShootingMode', action)
 
+    def test_failed_start_releases_the_profile_transition_for_navigation(self):
+        model = (ROOT / 'App/Modules/CameraCapture/CameraViewModel.swift').read_text()
+        configure = section(model, 'private func configureAndStart(', 'private func startSession(')
+        failure = section(configure, 'if let error {', 'return')
+        self.assertIn('self.cameraStartupFailed(', failure)
+        permissions = section(model, 'private func requestCameraAccess(', 'private func configureAndStart(')
+        self.assertEqual(permissions.count('cameraStartupFailed('), 3)
+        handler = section(model, 'private func cameraStartupFailed(', '\n    }')
+        self.assertIn('isChangingCaptureProfile = false', handler)
+        self.assertIn('cameraConfigured = false', handler)
+        self.assertIn('cameraUnavailableMessage = message', handler)
+
+    def test_unavailable_viewfinder_offers_develop_without_covering_settings(self):
+        view = section(self.content, 'private var shippingBody:', '// An in-camera overlay')
+        self.assertIn('cameraViewModel.cameraUnavailableMessage', view)
+        self.assertIn('boundedPreviewRect(in: geometry)', view)
+        banner = section(self.content, 'private func cameraUnavailablePanel(', 'private func renderErrorBanner(')
+        self.assertIn('Button("Open Develop") { selectCameraMode(.develop) }', banner)
+        modes = section(self.content, 'private func cameraModeRefusal(', 'private func canSelectCameraMode(')
+        self.assertIn('cameraMode.selected == .photo || mode == .photo', modes)
+
     def test_photo_shutter_resolves_current_library_gauge(self):
         callback = self.content.split('onPhotoCapture:', 1)[1].split('photoExposure:', 1)[0]
         self.assertIn('library.lastGauge(for:', callback)
