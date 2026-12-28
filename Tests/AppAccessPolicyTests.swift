@@ -21,7 +21,12 @@ struct AppAccessPolicyTests {
     @Test func shippedProductIdentifiersMatchStoreManager() {
         // Guard: the policy's product table is the same contract StoreManager buys.
         #expect(PaidProduct.yearlySubscription.rawValue == "com.nitrate.subscription.yearly")
-        #expect(PaidProduct.lifetime.rawValue == "com.nitrate.lifetime")
+        #expect(PaidProduct.lifetime.rawValue == "com.nitrate.lifetime.unlock")
+        // The legacy TestFlight product was a consumable, not permanent ownership.
+        let oldPurchase = VerifiedEntitlement(productID: "com.nitrate.lifetime")
+        let state = AppAccessPolicy.evaluate(distribution: .sandbox, firstLaunch: nil, now: reference,
+                                            verifiedEntitlements: [oldPurchase])
+        #expect(!state.hasVerifiedPurchase && !state.canUsePaidFeatures)
         #expect(PaidProduct.allCases.count == 2)
     }
 

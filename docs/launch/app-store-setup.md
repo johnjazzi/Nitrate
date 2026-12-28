@@ -79,7 +79,7 @@ When you upload, App Store Connect asks about encryption. Answer truthfully for 
 
 ## Step 6 — Products (only if you are selling)
 
-Lifetime unlock — **Monetization → In-App Purchases → + → Non-Consumable**, product ID `com.nitrate.lifetime`.[21]
+Lifetime unlock — **Monetization → In-App Purchases → + → Non-Consumable**, product ID `com.nitrate.lifetime.unlock`.[21]
 
 Yearly subscription — **Monetization → Subscriptions → create a subscription group → Create**, product ID `com.nitrate.subscription.yearly`, duration **1 year**.[20]
 

@@ -1,6 +1,6 @@
 # Testing the paywall with StoreKit
 
-The app ships an in-app seven-day evaluation of **rendering**. Recording is never
+The app ships an in-app 20-day evaluation of **rendering**. Recording is never
 gated. To exercise the real paywall — evaluation, purchase, restore, expiry,
 refund — without an App Store Connect product, run the app against the local
 StoreKit configuration file at `StoreKit/Nitrate.storekit`.
@@ -43,18 +43,18 @@ Store binary.
 | Product ID | Type | Fixture price (USD) |
 | --- | --- | --- |
 | `com.nitrate.subscription.yearly` | Recurring subscription, `P1Y` | 4.99 |
-| `com.nitrate.lifetime` | Non-consumable | 9.99 |
+| `com.nitrate.lifetime.unlock` | Non-consumable | 9.99 |
 
 These are the owner-approved US base prices. The live checkout never hardcodes
 them: a purchase button shows `Product.displayPrice` from StoreKit and stays
 disabled until the product loads. The only fixed amounts are the non-purchasable
 **US launch pricing** preview shown on unrestricted channels (normal Debug, a
-development install, and the beta), which is display-only and never drives a
+development install, not TestFlight), which is display-only and never drives a
 purchase. App Store Connect remains the source of truth for other storefronts.
 
 These IDs must match `PaidProduct` in
 `App/Modules/Purchase/AppAccessPolicy.swift`, which is pinned by
-`Tests/AppAccessPolicyTests.swift`. Change both together.
+`Tests/AppAccessPolicyTests.swift`. Change both together. Verify the product type in App Store Connect independently; the local fixture cannot validate the live type.
 
 ## Running the flows
 
@@ -91,7 +91,7 @@ to expire, renew, or refund the subscription, then foreground the app.
 
 The evaluation must already be expired for expiry/refund to be observable: a
 lapsed subscription or a refunded purchase falls back to a still-active
-evaluation, so access would stay unlocked. Set `install_date` past the seven-day
+evaluation, so access would stay unlocked. Set `install_date` past the 20-day
 window (as above) *before* purchasing, then expire or refund. Access then drops
 and the held render stays queued; neither deletes footage.
 
