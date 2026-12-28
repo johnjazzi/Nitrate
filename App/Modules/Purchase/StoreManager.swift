@@ -11,7 +11,7 @@ import UIKit
 /// when the transaction verifies against a known product. A missing receipt is
 /// not evidence of anything — it must never unlock paid features.
 @MainActor
-final class StoreManager {
+final class StoreManager: PurchaseStore {
     static let yearlySubscriptionID = PaidProduct.yearlySubscription.rawValue
     static let lifetimeID = PaidProduct.lifetime.rawValue
 
@@ -252,13 +252,6 @@ final class StoreManager {
         }
         return controller
     }
-}
-
-/// The outcome of a purchase attempt. `purchased` is the only success.
-enum PurchaseOutcome: Equatable {
-    case purchased
-    case cancelled
-    case pending
 }
 
 enum PurchaseError: LocalizedError {
