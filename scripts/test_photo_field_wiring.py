@@ -21,7 +21,7 @@ class PhotoFieldWiringTests(unittest.TestCase):
         self.content = (ROOT / 'App/ContentView.swift').read_text()
 
     def test_settings_entry_does_not_require_camera_readiness(self):
-        action = section(self.content, 'private var settingsButton: some View', '} label: {')
+        action = section(self.content, 'private func openSettings()', 'private var settingsButton:')
         self.assertIn('showSettings = true', action)
         self.assertIn('guard !captureBusy, !cameraViewModel.isPhotoCaptureBusy', action)
         self.assertNotIn('canChangeShootingMode', action)
@@ -57,6 +57,25 @@ class PhotoFieldWiringTests(unittest.TestCase):
         self.assertIn('FrameRulerSlot(rect: bounds, rotationDegrees: statusRotationDegrees)', self.content)
         self.assertIn('openPricing: openPricing', self.content)
         self.assertIn('openPricing = false', self.content.split('onDismiss: {', 1)[1])
+
+    def test_unsupported_camera_enters_develop_without_requesting_camera_access(self):
+        model = (ROOT / 'App/Modules/CameraCapture/CameraViewModel.swift').read_text()
+        activation = section(model, 'private func activateCameraIfNeeded()', 'private func requestMicrophoneAccess()')
+        self.assertIn('guard supportsStartupCapture', activation)
+        self.assertLess(activation.index('guard supportsStartupCapture'), activation.index('requestCameraAccess(generation:'))
+        self.assertIn('usesDevelopOnly = true', activation)
+        self.assertIn('cameraViewModel.usesDevelopOnly || cameraMode.selected == .develop', self.content)
+
+    def test_develop_uses_full_settings_sheet_and_hides_unavailable_video(self):
+        panel = section(self.content, 'private var developPanel:', 'private func redevelop(')
+        self.assertIn('onOpenSettings: openSettings', panel)
+        self.assertIn('canReturnToVideo: !cameraViewModel.usesDevelopOnly', panel)
+        settings = section(self.content, 'private func openSettings()', 'private var settingsButton:')
+        self.assertIn('showSettings = true', settings)
+        preview = (ROOT / 'App/Modules/VideoImport/DevelopPreview.swift').read_text()
+        header = section(preview, 'private var labHeader:', 'private var stockPicker:')
+        self.assertIn('Button(action: onOpenSettings)', header)
+        self.assertIn('if canReturnToVideo', header)
 
     def test_photo_shutter_resolves_current_library_gauge(self):
         callback = self.content.split('onPhotoCapture:', 1)[1].split('photoExposure:', 1)[0]

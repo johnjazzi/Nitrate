@@ -15,6 +15,8 @@ struct DevelopPreview: View {
     var onSelectStock: (FilmStockConfig) -> Void = { _ in }
     var onOpenResults: () -> Void = {}
     var onReturnToVideo: () -> Void = {}
+    var canReturnToVideo = true
+    var onOpenSettings: () -> Void = {}
     @Binding var gauge: PrintGauge
     @Binding var pushPullAutomatic: Bool
     @Binding var pushPullStops: PushPullStops
@@ -200,7 +202,7 @@ struct DevelopPreview: View {
             // batch state (staged, skipped, queued jobs), so the sole exit
             // there is the explicit Cancel below, which starts over.
             if stage == .chooser {
-                returnToVideoButton
+                if canReturnToVideo { returnToVideoButton }
             } else {
                 Button(action: startOver) {
                     Image(systemName: "xmark")
@@ -210,6 +212,13 @@ struct DevelopPreview: View {
                 .accessibilityLabel("Cancel")
                 .accessibilityIdentifier("develop.bulkCancel")
             }
+            Button(action: onOpenSettings) {
+                Image(systemName: "gearshape.fill")
+                    .font(.title3)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Settings")
+            .accessibilityIdentifier("develop.settings")
         }
     }
 
