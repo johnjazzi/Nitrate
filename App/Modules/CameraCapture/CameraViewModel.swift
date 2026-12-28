@@ -103,6 +103,17 @@ final class CameraViewModel {
     /// Startup failure stays visible until the camera recovers. It is not a
     /// transient capture notice and does not gate camera-independent navigation.
     private(set) var cameraUnavailableMessage: String?
+    private(set) var usesDevelopOnly = false
+
+    // Hardware capability, not permission or a runtime setup failure. Query
+    // the same format selector as capture, once before asking for permission.
+    @ObservationIgnored private lazy var supportsStartupCapture: Bool = {
+#if DEBUG
+        if CommandLine.arguments.contains("--develop-only") { return false }
+#endif
+        let device = AVCaptureDevice.default(activeLens.deviceType, for: .video, position: activeLens.position)
+        return !CaptureFormatAvailability.availableFormats(on: device).isEmpty
+    }()
 
     /// Post a notice. The message is the operator's text; severity decides how
     /// long it stands and what the flag looks like, and the kind decides whether
@@ -413,6 +424,11 @@ final class CameraViewModel {
     }
 
     private func activateCameraIfNeeded() {
+        guard supportsStartupCapture else {
+            usesDevelopOnly = true
+            isChangingCaptureProfile = false
+            return
+        }
         guard let generation = lifecycleGate.activate() else {
             // A transient inactive/active may leave AVFoundation stopped without
             // a lifecycle boundary. Reconcile desired state, not a cached bool.
@@ -1374,7 +1390,7 @@ final class CameraViewModel {
     /// Recomputed when the observed lens/rate changes, including startup and
     /// session-boundary resets. Never offers a UHD placeholder without evidence.
     var availableCaptureFormats: [CaptureFormat] {
-        guard cameraUnavailableMessage == nil else { return [] }
+        guard !usesDevelopOnly, cameraUnavailableMessage == nil else { return [] }
         let device = AVCaptureDevice.default(activeLens.deviceType, for: .video, position: activeLens.position)
         return CaptureFormatAvailability.availableFormats(on: device, fps: Double(sessionFrameRate.fps))
     }
@@ -1384,7 +1400,7 @@ final class CameraViewModel {
     /// a geometry this device cannot deliver, and silently keeping the old one
     /// would mislabel the file.
     func applyCaptureFormatPreference() {
-        guard cameraUnavailableMessage == nil else { return }
+        guard !usesDevelopOnly, cameraUnavailableMessage == nil else { return }
         let available = availableCaptureFormats
         guard !available.isEmpty else {
             showNotice("No native capture format is available for this camera and frame rate.", severity: .warning)

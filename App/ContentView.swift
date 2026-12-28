@@ -192,7 +192,7 @@ struct ContentView: View {
 
                 if isDevelopMode {
                     let top: CGFloat = 8
-                    let bottomControls = controlBounds["bottom"]
+                    let bottomControls = cameraViewModel.usesDevelopOnly ? nil : controlBounds["bottom"]
                     let modeStrip = bottomControls.flatMap {
                         CameraModeStripGeometry.frame(controls: $0, canvasWidth: geometry.size.width,
                             horizontalInset: controlBarHorizontalInset(in: geometry))
@@ -251,7 +251,7 @@ struct ContentView: View {
                         .position(x: meter.midX, y: meter.midY)
                 }
 
-                if let bottom = controlBounds["bottom"],
+                if !cameraViewModel.usesDevelopOnly, let bottom = controlBounds["bottom"],
                    let slot = CameraModeStripGeometry.frame(
                     controls: bottom, canvasWidth: geometry.size.width,
                     horizontalInset: controlBarHorizontalInset(in: geometry)) {
@@ -1284,12 +1284,14 @@ struct ContentView: View {
         }
     }
 
+    private func openSettings() {
+        // Both Camera and Develop use the same Settings sheet.
+        guard !captureBusy, !cameraViewModel.isPhotoCaptureBusy else { return }
+        showSettings = true
+    }
+
     private var settingsButton: some View {
-        Button {
-            // Settings must remain reachable when camera setup has not succeeded.
-            guard !captureBusy, !cameraViewModel.isPhotoCaptureBusy else { return }
-            showSettings = true
-        } label: {
+        Button(action: openSettings) {
             Image(systemName: "gearshape.fill")
                 .font(NitrateTypography.font(.title3))
                 .foregroundStyle(.white)
@@ -1663,6 +1665,9 @@ struct ContentView: View {
     }
 
     private func cameraModeRefusal(_ mode: CameraMode) -> String? {
+        if cameraViewModel.usesDevelopOnly, mode != .develop {
+            return "Capture isn’t supported on this device"
+        }
         // Video → Develop is UI-only. So is returning to the unavailable
         // viewfinder to reach Settings. Photo transitions still need a graph.
         let involvesPhoto = cameraMode.selected == .photo || mode == .photo
@@ -1698,7 +1703,9 @@ struct ContentView: View {
     }
 
     private var isPhotoMode: Bool { cameraMode.selected == .photo }
-    private var isDevelopMode: Bool { cameraMode.selected == .develop }
+    private var isDevelopMode: Bool {
+        cameraViewModel.usesDevelopOnly || cameraMode.selected == .develop
+    }
 
     /// The exposure the pill shows for a developed import. There is no meter on a
     /// file, so an automatic choice resolves neutral; a manual rung still applies.
@@ -1722,6 +1729,8 @@ struct ContentView: View {
             onSelectStock: { stock in selectedStock = stock },
             onOpenResults: { showQueueSheet = true },
             onReturnToVideo: { selectCameraMode(.video) },
+            canReturnToVideo: !cameraViewModel.usesDevelopOnly,
+            onOpenSettings: openSettings,
             gauge: $developGauge,
             pushPullAutomatic: $developPushPullAutomatic,
             pushPullStops: $developPushPullStops,

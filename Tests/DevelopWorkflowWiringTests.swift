@@ -120,7 +120,7 @@ struct DevelopWorkflowWiringTests {
         let tail = text[start.upperBound...]
         let end = try #require(tail.range(of: "private var stockPicker: some View"))
         let header = tail[..<end.lowerBound]
-        let chooserExit = header.contains("if stage == .chooser {\n                returnToVideoButton")
+        let chooserExit = header.contains("if stage == .chooser {\n                if canReturnToVideo { returnToVideoButton }")
         #expect(chooserExit, "Returning to Video is offered only when no staged batch can be discarded")
         #expect(header.contains("Button(action: startOver)"))
         #expect(header.contains("develop.bulkCancel"))
