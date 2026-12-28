@@ -199,7 +199,7 @@ struct CameraModeCarousel: View {
 
     /// Fixed row height. Keeps the row from resizing as the active label
     /// changes, and is itself the minimum touch height.
-    static let height: CGFloat = 44
+    nonisolated static let height: CGFloat = 44
     /// Non-interactive selected-mode name below the unchanged touch strip.
     static let captionHeight: CGFloat = 16
 

@@ -34,6 +34,7 @@ struct ContentView: View {
     }
     @State private var developModel: DevelopVideoModel
     @State private var showSettings = false
+    @State private var openPricing = false
     /// Whether the corner notice is showing its full message. Reset whenever a
     /// new notice replaces the old one.
     @State private var noticeExpanded = false
@@ -438,10 +439,11 @@ struct ContentView: View {
 
                 if !isDevelopMode, let message = cameraViewModel.cameraUnavailableMessage,
                    let bounds = boundedPreviewRect(in: geometry) {
-                    cameraUnavailablePanel(message)
-                        .frame(maxWidth: min(bounds.width, 360), maxHeight: bounds.height)
-                        .clipped()
-                        .position(x: bounds.midX, y: bounds.midY)
+                    // Rotate layout and hit targets together, not just the glyphs.
+                    FrameRulerSlot(rect: bounds, rotationDegrees: statusRotationDegrees) {
+                        cameraUnavailablePanel(message)
+                            .frame(maxWidth: 360)
+                    }
                 }
 
                 errorOverlays
@@ -510,6 +512,7 @@ struct ContentView: View {
         .sheet(item: $stockEntry) { entry in stockSheet(entry: entry) }
         .sheet(isPresented: $showQueueSheet) { queueSheet }
         .sheet(isPresented: $showSettings, onDismiss: {
+            openPricing = false
             cameraViewModel.applyCaptureFormatPreference()
             reconcileStockVisibility()
         }) {
@@ -520,6 +523,7 @@ struct ContentView: View {
                          cameraControlSupported: cameraViewModel.supportsCameraControl,
                          availableCaptureFormats: cameraViewModel.availableCaptureFormats,
                          stockLibrary: library,
+                         openPricing: openPricing,
                          canChangeCameraUIStyle: {
                              CameraUIStyle.canChange(captureBusy: captureBusy,
                                                      photoCaptureBusy: cameraViewModel.isPhotoCaptureBusy)
@@ -1928,21 +1932,34 @@ struct ContentView: View {
     }
 
     private func cameraUnavailablePanel(_ message: String) -> some View {
-        VStack(spacing: 8) {
-            Text("Camera unavailable")
-                .font(NitrateTypography.font(.headline))
-                .accessibilityAddTraits(.isHeader)
-            Text(message)
-                .font(NitrateTypography.font(.caption))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button("Open Develop") { selectCameraMode(.develop) }
-                .buttonStyle(.bordered)
-                .disabled(!canSelectCameraMode(.develop))
-                .accessibilityIdentifier("camera.unavailable.openDevelop")
+        // Keep both actions reachable even in a short compatibility window.
+        ScrollView {
+            VStack(spacing: 8) {
+                Text("Camera unavailable")
+                    .font(NitrateTypography.font(.headline))
+                    .accessibilityAddTraits(.isHeader)
+                Text(message)
+                    .font(NitrateTypography.font(.caption))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Open Develop") { selectCameraMode(.develop) }
+                    .disabled(!canSelectCameraMode(.develop))
+                    .accessibilityIdentifier("camera.unavailable.openDevelop")
+                Button("Pricing") {
+                    guard !captureBusy, !cameraViewModel.isPhotoCaptureBusy else { return }
+                    openPricing = true
+                    showSettings = true
+                }
+                .accessibilityIdentifier("camera.unavailable.pricing")
+            }
+            .controlSize(.large)
+            .buttonStyle(.bordered)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, 16)
-        .cameraUpright()
+        .scrollBounceBehavior(.basedOnSize)
+        .defaultScrollAnchor(.center, for: .alignment)
     }
 
     private func renderErrorBanner(_ message: String) -> some View {

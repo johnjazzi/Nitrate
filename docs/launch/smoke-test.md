@@ -1,6 +1,6 @@
 # Physical-device smoke test
 
-October 15, 2026. Installed build: **Release**, `0.1.0 (1)`, signed Apple Development, bundle `com.nitrate.app`, minimum iOS 27.
+Record the candidate version, build, OS, device and account state. Use the production-identity TestFlight build for checkout. Do not uninstall or reset the owner’s history.
 
 ## Why this cannot be done anywhere but the phone
 
@@ -97,7 +97,7 @@ A missing take here means a capture was stranded.
 
 ### 9. Trial expiry → records but does not render
 
-Only reachable after the 7-day evaluation ends, so normally not testable by hand. If you want to force it, reinstall to reset the anchor and the check is inverted: with access, a take renders.
+Use a separate account and an elapsed 20-day evaluation with no current purchase. A local development unlock cannot demonstrate this path. Do not reinstall the app.
 
 Expected behaviour once access has lapsed: recording still works, the take is durably queued, **Storage & Queue** shows "Rendering is paused", and the film look renders automatically after a purchase or restore. No footage is lost.
 
@@ -111,7 +111,7 @@ Expected behaviour once access has lapsed: recording still works, the take is du
 
 ## If something is blocked
 
-- **"Recording access is unavailable"** — the access gate found no verified channel and the local 7-day evaluation has expired. On this dev-signed build the channel resolves to the trial. Reinstall the app to reset the anchor, or use the Settings screen's Restore.
+- **Rendering paused** — verify the plan in Settings → Pricing and use Restore Purchases with the original Apple Account. Capture should remain available on compatible hardware.
 - **"Camera is not ready to record"** — the format negotiation failed; capture the console output.
 - Anything else: note the exact on-screen text, what you did immediately before, and whether the app was foreground or background.
 

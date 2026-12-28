@@ -345,7 +345,7 @@ the stock's D/T light tag.
 
 ### Settings and purchase
 
-A seven-day evaluation of the render, then a StoreKit-managed yearly
+A 20-day evaluation of the render, then a StoreKit-managed yearly
 subscription or a lifetime unlock (`com.nitrate.subscription.yearly`,
 `com.nitrate.lifetime.unlock`). Prices come from StoreKit.
 

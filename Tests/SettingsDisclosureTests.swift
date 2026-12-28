@@ -45,7 +45,11 @@ import Testing
         let layout = String(source[body.lowerBound..<end.lowerBound])
         let camera = try #require(layout.range(of: "previewModeSection")?.lowerBound)
         let about = try #require(layout.range(of: "appInfoSection")?.lowerBound)
-        let pricing = try #require(layout.range(of: "pricingDisclosure")?.lowerBound)
+        // The failure shortcut presents the same pricing block at the top.
+        let pricing = try #require(layout.range(of: "pricingDisclosure", options: .backwards)?.lowerBound)
+        #expect(layout.contains("if !openPricing"))
+        #expect(layout.contains("if openPricing { pricingExpanded = true }"))
+        #expect(source.contains("Yearly renews automatically unless canceled"))
         let legal = try #require(layout.range(of: "legalDisclosure")?.lowerBound)
         #expect(camera < about && about < pricing && pricing < legal)
         #expect(source.contains("DisclosureGroup(\"Pricing\""))

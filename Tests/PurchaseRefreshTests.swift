@@ -37,7 +37,12 @@ private final class CheckoutFixture: PurchaseStore {
             expirationDate: product == .lifetime ? nil : .distantFuture)
         return .purchased(grant, finish: onFinish)
     }
-    func restore() async throws {}
+    var syncCount = 0
+    var onSync: (@MainActor () async -> Void)?
+    func restore() async throws {
+        syncCount += 1
+        if syncCount == 1 { await onSync?() }
+    }
     func presentOfferCodeRedeemSheet() async throws {}
 }
 
@@ -91,6 +96,22 @@ private final class CheckoutFixture: PurchaseStore {
         #expect(!PaidProduct.lifetime.accepts(.consumable))
         #expect(!PaidProduct.lifetime.accepts(.autoRenewable))
         #expect(!PaidProduct.yearlySubscription.accepts(.nonConsumable))
+    }
+
+    @Test func restoreExcludesDuplicateSyncAndConcurrentCheckout() async {
+        let store = CheckoutFixture()
+        let model = PurchaseViewModel(storeManager: store, retryInterval: .zero)
+        store.snapshots = [[lifetime]]
+        store.onSync = {
+            await model.checkout(.yearlySubscription)
+            await model.restoreAccess()
+        }
+        await model.restoreAccess()
+        store.onSync = nil
+        #expect(store.syncCount == 1)
+        #expect(store.purchases.isEmpty)
+        #expect(!model.checkingOut && model.isLifetimePurchased)
+        #expect(model.restoreMessage?.contains("Lifetime") == true)
     }
 
     @Test func restoreIdentifiesThePlanInsteadOfCallingYearlyALifetimeRestore() async {

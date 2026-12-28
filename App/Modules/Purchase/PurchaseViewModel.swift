@@ -185,6 +185,11 @@ final class PurchaseViewModel {
     }
 
     func restoreAccess() async {
+        guard !checkingOut else { return }
+        checkingOut = true
+        defer { checkingOut = false }
+        restoreMessage = nil
+        purchaseError = nil
         do {
             try await storeManager.restore()
             await refreshEntitlements(afterSync: true)
@@ -207,7 +212,10 @@ final class PurchaseViewModel {
 
     /// Show Apple's offer-code sheet, then pick up the entitlement it grants.
     func redeemOfferCode() {
+        guard !checkingOut else { return }
+        checkingOut = true
         Task {
+            defer { checkingOut = false }
             do {
                 try await storeManager.presentOfferCodeRedeemSheet()
                 await refreshEntitlements(afterSync: true)
