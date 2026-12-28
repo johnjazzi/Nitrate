@@ -158,18 +158,9 @@ struct PurchaseView: View {
     }
 
     @ViewBuilder private var customerPricingContent: some View {
-        if !viewModel.isPurchased {
-            purchaseOptionsSection
-            legalLinksSection
-        } else {
-            purchasedBanner
-            // The products stay reachable once something is owned: a customer
-            // may want the other plan, and App Review needs a purchase that can
-            // actually be completed on an account that already owns one product.
-            purchaseOptionsSection
-            legalLinksSection
-            accountActionsRow
-        }
+        if viewModel.isPurchased { purchasedBanner }
+        purchaseOptionsSection
+        legalLinksSection
     }
 
     private var legalDisclosure: some View {
@@ -336,13 +327,16 @@ struct PurchaseView: View {
 
     private var purchaseOptionsSection: some View {
         VStack(spacing: 12) {
-            Text("Unlock Film Rendering")
+            Text(viewModel.isPurchased ? "Plans" : "Unlock Film Rendering")
                 .font(NitrateTypography.font(.headline))
 
-            if let loadError = viewModel.productLoadError {
+            if let loadError = viewModel.productLoadError, !viewModel.isLifetimePurchased {
                 productUnavailableNotice(detail: loadError)
             } else if viewModel.pricesUnavailable {
-                productUnavailableNotice(detail: "Prices are still loading from the App Store.")
+                let missing = viewModel.lifetimePrice == nil ? "Lifetime" : "Yearly"
+                productUnavailableNotice(detail: viewModel.lifetimePrice == nil && viewModel.subscriptionPrice == nil
+                    ? "The App Store hasn’t returned prices yet."
+                    : "The App Store hasn’t returned the \(missing) price yet.")
             }
 
             // Yearly subscription
@@ -356,15 +350,19 @@ struct PurchaseView: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    priceAmount(viewModel.subscriptionPrice ?? PurchasePriceText.unavailable,
-                                billing: "per year")
+                    if viewModel.isPurchased {
+                        Text(viewModel.isYearlyActive ? "Active" : "Not needed")
+                    } else {
+                        priceAmount(viewModel.subscriptionPrice ?? PurchasePriceText.unavailable,
+                                    billing: "per year")
+                    }
                 }
                 .padding()
                 .background(.regularMaterial)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
             }
             .buttonStyle(.plain)
-            .disabled(viewModel.subscriptionPrice == nil)
+            .disabled(viewModel.checkingOut || viewModel.isPurchased || viewModel.subscriptionPrice == nil)
 
             // Lifetime
             Button(action: viewModel.purchaseLifetime) {
@@ -377,17 +375,27 @@ struct PurchaseView: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    priceAmount(viewModel.lifetimePrice ?? PurchasePriceText.unavailable,
-                                billing: "one time")
+                    if viewModel.isLifetimePurchased {
+                        Text("Purchased")
+                    } else {
+                        priceAmount(viewModel.lifetimePrice ?? PurchasePriceText.unavailable,
+                                    billing: "one time")
+                    }
                 }
                 .padding()
                 .background(.regularMaterial)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
             }
             .buttonStyle(.plain)
-            .disabled(viewModel.lifetimePrice == nil)
+            .disabled(viewModel.checkingOut || viewModel.isLifetimePurchased || viewModel.lifetimePrice == nil)
 
+            if viewModel.isYearlyActive {
+                Text("Buying Lifetime doesn’t cancel Yearly. Manage renewal in Apple subscriptions.")
+                    .font(NitrateTypography.font(.caption))
+                    .foregroundStyle(.secondary)
+            }
             accountActionsRow
+                .disabled(viewModel.checkingOut)
         }
     }
 
@@ -410,7 +418,7 @@ struct PurchaseView: View {
     /// price. Recovery is an explicit retry.
     private func productUnavailableNotice(detail: String) -> some View {
         VStack(spacing: 6) {
-            Text("In-app purchases are unavailable")
+            Text("Price unavailable")
                 .font(NitrateTypography.font(.footnote).bold())
             Text(detail)
                 .font(NitrateTypography.font(.caption2))
