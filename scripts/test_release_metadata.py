@@ -32,6 +32,16 @@ class ReleaseMetadataTests(unittest.TestCase):
         cls.settings = {name: inherited[name] | settings
                         for name, settings in configurations(target).items()}
 
+    def test_lifetime_catalog_matches_non_consumable_review_product(self):
+        fixture = json.loads((ROOT / "StoreKit/Nitrate.storekit").read_text())
+        packet = json.loads((ROOT / "docs/launch/app-store-metadata.en-US.json").read_text())
+        lifetime = "com.nitrate.lifetime.unlock"
+        self.assertEqual([(p["productID"], p["type"]) for p in fixture["products"]],
+                         [(lifetime, "NonConsumable")])
+        self.assertCountEqual([(p["product_id"], p["type"]) for p in packet["products"]],
+                              [(lifetime, "non_consumable"),
+                               ("com.nitrate.subscription.yearly", "auto_renewable_subscription")])
+
     def test_target_is_iphone_only(self):
         for name, settings in self.settings.items():
             with self.subTest(configuration=name):

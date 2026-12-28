@@ -8,7 +8,7 @@ Applies to rejection of submission `b20af7c0-0344-4a1e-ae04-0e5011dbde92`, revie
 - Treat StoreKit sandbox as a customer checkout environment, not proof of TestFlight or an unrestricted grant. App Review also uses sandbox.
 - Do not infer development access from an absent receipt. Resolve the verified AppTransaction environment; unresolved installations receive only their existing evaluation or verified purchase.
 - Keep unrestricted development access behind DEBUG or the explicit local DevRelease compiler condition, never production Release.
-- Load real products and verified entitlements in sandbox. Preserve the exact product IDs `com.nitrate.subscription.yearly` and `com.nitrate.lifetime`.
+- Load real products and verified entitlements in sandbox. Use the exact product IDs `com.nitrate.subscription.yearly` and `com.nitrate.lifetime.unlock`.
 - Keep Restore Purchases reachable after a purchase as well as before one.
 
 The twenty-day local evaluation, pricing, and render-only gate are unchanged. TestFlight no longer bypasses checkout; testers can use a free sandbox purchase after the evaluation. This does not grant an App Store entitlement after launch.
@@ -26,8 +26,8 @@ In App Store Connect, select Nitrate:
 
 1. Under **Business**, confirm the Paid Apps Agreement is in effect and banking/tax information is complete.
 2. Under **Monetization → Subscriptions**, open Nitrate Yearly. Check its product ID exactly matches `com.nitrate.subscription.yearly`, price, availability, localization and review information. Address its rejection and include it in the resubmission.
-3. Under **Monetization → In-App Purchases**, do the same for Nitrate Lifetime (`com.nitrate.lifetime`, non-consumable).
-4. Include both intended products with the replacement app submission. Do not delete or recreate the IDs as a troubleshooting step.
+3. Under **Monetization → In-App Purchases**, do the same for Nitrate Lifetime Unlock (`com.nitrate.lifetime.unlock`, non-consumable).
+4. Include both intended products with the replacement app submission. Exclude the old TestFlight Lifetime consumable. Its purchases cannot restore the replacement unlock.
 5. Keep the EULA and privacy policy links in the public app description and the Privacy Policy URL field populated. Source changes do not modify listing metadata.
 
 ## Physical-device evidence

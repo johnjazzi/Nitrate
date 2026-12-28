@@ -13,8 +13,8 @@
           "locale": "en_US"
         }
       ],
-      "productID": "com.nitrate.lifetime",
-      "referenceName": "Lifetime Unlock",
+      "productID": "com.nitrate.lifetime.unlock",
+      "referenceName": "Nitrate Lifetime Unlock",
       "type": "NonConsumable"
     }
   ],

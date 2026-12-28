@@ -50,7 +50,7 @@ policy both in listing metadata and somewhere readily accessible inside the app.
 | Product | Type | Display name | Description |
 |---|---|---|---|
 | com.nitrate.subscription.yearly | Auto-renewable, 1 year | Nitrate Yearly | Film-look rendering for one year. |
-| com.nitrate.lifetime | Non-consumable | Nitrate Lifetime | One-time unlock for film-look rendering. |
+| com.nitrate.lifetime.unlock | Non-consumable | Nitrate Lifetime | One-time unlock for film-look rendering. |
 
 Display names fit within 30 characters and both descriptions fit within the
 conservative 45-character IAP description limit. The final subscription-specific
@@ -66,8 +66,8 @@ configured by this packet.
 The JSON includes separate drafts for:
 
 - App Review notes: capability requirements, capture → render → Photos steps,
-  no app sign-in, production access and unrestricted TestFlight behavior.
-- TestFlight description: compatible hardware, unrestricted beta, disposable footage.
+  no app sign-in, production access and TestFlight sandbox checkout.
+- TestFlight description: compatible hardware, sandbox purchases, disposable footage.
 - What to test: audio, permissions, orientation, controls, queue recovery and retry.
 
 Before submitting, attach real evidence from the submitted build on supported
@@ -128,9 +128,8 @@ made in this documentation pass.
    longer says “Unlock to continue using Nitrate” or “All features unlocked
    forever”. The paid feature is named as film rendering throughout, an annual
    subscriber is described as “subscription active” rather than permanently
-   unlocked, and recording is stated to stay free. An unrestricted channel
-   (development/DEBUG and the beta) shows a non-purchasable “US launch pricing”
-   block instead of a checkout, with no fallback purchase price.
+   unlocked, and recording is stated to stay free. TestFlight uses sandbox checkout;
+   a development preview price is not a live StoreKit price.
 3. **Local StoreKit testing now resolves the paywall directly.**
    `StoreManager.resolveDistribution()` returns `.debug` before consulting
    StoreKit in a normal Debug build, so the paywall is invisible; the
@@ -155,7 +154,7 @@ These are open issues, not a claim that App Review has rejected the app.
 - `project.yml`: bundle ID, minimum OS, purpose strings and linked frameworks.
 - `App/Modules/CameraCapture/CameraPolicies.swift`: 3840×2160, Apple Log 2,
   24 fps and ten-bit capture-format filter.
-- `App/Modules/Purchase/AppAccessPolicy.swift`: product IDs, local seven-day
+- `App/Modules/Purchase/AppAccessPolicy.swift`: product IDs, local 20-day
   duration, subscription expiry and lifetime entitlement behavior.
 - `App/Modules/Purchase/StoreManager.swift`: distribution resolution and StoreKit.
 - `App/Modules/Purchase/PurchaseView.swift`: user-facing purchase labels.

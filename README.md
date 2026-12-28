@@ -347,7 +347,7 @@ the stock's D/T light tag.
 
 A seven-day evaluation of the render, then a StoreKit-managed yearly
 subscription or a lifetime unlock (`com.nitrate.subscription.yearly`,
-`com.nitrate.lifetime`). Prices come from StoreKit.
+`com.nitrate.lifetime.unlock`). Prices come from StoreKit.
 
 Recording is never gated by purchase: after the evaluation ends you can keep
 shooting on a supported capture path, and takes queue until the render is

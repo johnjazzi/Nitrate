@@ -42,13 +42,13 @@ final class StoreManager: PurchaseStore {
     private(set) var productLoadError: String?
 
     private var updatesTask: Task<Void, Never>?
-    private var transactionHandler: (@MainActor () async -> Void)?
+    private var transactionHandler: (@MainActor (VerifiedEntitlement) async -> Bool)?
 
     // MARK: - Observation
 
     /// Start the app-lifetime transaction listener. Idempotent: a second call is
     /// ignored so the listener cannot be duplicated or torn down by a view.
-    func startTransactionListener(_ handler: @escaping @MainActor () async -> Void) {
+    func startTransactionListener(_ handler: @escaping @MainActor (VerifiedEntitlement) async -> Bool) {
         guard updatesTask == nil else {
             transactionHandler = handler
             return
@@ -56,9 +56,11 @@ final class StoreManager: PurchaseStore {
         transactionHandler = handler
         updatesTask = Task { [weak self] in
             for await update in Transaction.updates {
-                guard case .verified(let transaction) = update else { continue }
+                guard case .verified(let transaction) = update,
+                      let plan = PaidProduct.expected(for: transaction.productID),
+                      let grant = Self.entitlement(transaction, for: plan),
+                      await self?.transactionHandler?(grant) == true else { continue }
                 await transaction.finish()
-                await self?.transactionHandler?()
             }
         }
     }
@@ -152,19 +154,32 @@ final class StoreManager: PurchaseStore {
         }
     }
 
-    /// Verified, current entitlements reduced to the policy input. Unverified
-    /// results are dropped; expiry and revocation are carried through so the
-    /// pure policy can reject them.
     func verifiedEntitlements() async -> [VerifiedEntitlement] {
         var entitlements: [VerifiedEntitlement] = []
         for await result in Transaction.currentEntitlements {
-            guard case .verified(let transaction) = result else { continue }
-            entitlements.append(VerifiedEntitlement(
-                productID: transaction.productID,
-                expirationDate: transaction.expirationDate,
-                revocationDate: transaction.revocationDate))
+            guard case .verified(let transaction) = result,
+                  let plan = PaidProduct.expected(for: transaction.productID),
+                  let grant = Self.entitlement(transaction, for: plan) else { continue }
+            entitlements.append(grant)
         }
         return entitlements
+    }
+
+    func currentLifetime() async -> VerifiedEntitlement? {
+        for await result in Transaction.currentEntitlements(for: Self.lifetimeID) {
+            guard case .verified(let transaction) = result,
+                  let grant = Self.entitlement(transaction, for: .lifetime) else { continue }
+            return grant
+        }
+        return nil
+    }
+
+    private static func entitlement(_ transaction: Transaction, for plan: PaidProduct) -> VerifiedEntitlement? {
+        guard transaction.productID == plan.rawValue, plan.accepts(transaction.productType),
+              !transaction.isUpgraded else { return nil }
+        return VerifiedEntitlement(productID: transaction.productID,
+                                   expirationDate: transaction.expirationDate,
+                                   revocationDate: transaction.revocationDate)
     }
 
     /// First-launch anchor for the local trial evaluation. Recorded once and
@@ -184,8 +199,15 @@ final class StoreManager: PurchaseStore {
     /// error so the purchase screen can offer a retry.
     func loadProducts() async {
         do {
-            products = try await Product.products(for: [Self.yearlySubscriptionID, Self.lifetimeID])
-            productLoadError = nil
+            let catalogue = try await Product.products(for: [Self.yearlySubscriptionID, Self.lifetimeID])
+            products = catalogue.filter { PaidProduct.expected(for: $0.id)?.accepts($0.type) == true }
+            // A consumable can succeed at checkout but cannot be restored as Lifetime.
+            if let invalid = catalogue.first(where: { PaidProduct.expected(for: $0.id)?.accepts($0.type) == false }) {
+                let plan = invalid.id == Self.lifetimeID ? "Lifetime" : "Yearly"
+                productLoadError = "The App Store returned the wrong purchase type for \(plan). Please contact support."
+            } else {
+                productLoadError = nil
+            }
         } catch {
             products = []
             productLoadError = error.localizedDescription
@@ -208,8 +230,10 @@ final class StoreManager: PurchaseStore {
         let result = try await storeProduct.purchase()
         switch result {
         case .success(.verified(let transaction)):
-            await transaction.finish()
-            return .purchased
+            guard let grant = Self.entitlement(transaction, for: product) else {
+                throw PurchaseError.verificationFailed
+            }
+            return .purchased(grant) { await transaction.finish() }
         case .success(.unverified):
             throw PurchaseError.verificationFailed
         case .pending:

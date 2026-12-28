@@ -1,5 +1,15 @@
 import Foundation
 import Observation
+import StoreKit
+
+extension PaidProduct {
+    func accepts(_ type: Product.ProductType) -> Bool {
+        switch self {
+        case .lifetime: type == .nonConsumable
+        case .yearlySubscription: type == .autoRenewable
+        }
+    }
+}
 
 /// The StoreKit boundary. Only verified transactions reach the access policy.
 @MainActor
@@ -7,9 +17,10 @@ protocol PurchaseStore: AnyObject {
     var cachedDistribution: AccessDistribution? { get }
     var firstLaunchDate: Date? { get }
     var productLoadError: String? { get }
-    func startTransactionListener(_ handler: @escaping @MainActor () async -> Void)
+    func startTransactionListener(_ handler: @escaping @MainActor (VerifiedEntitlement) async -> Bool)
     func resolveDistribution() async -> AccessDistribution
     func verifiedEntitlements() async -> [VerifiedEntitlement]
+    func currentLifetime() async -> VerifiedEntitlement?
     func loadProducts() async
     func displayPrice(for product: PaidProduct) -> String?
     func purchase(_ product: PaidProduct) async throws -> PurchaseOutcome
@@ -18,8 +29,8 @@ protocol PurchaseStore: AnyObject {
 }
 
 /// The outcome of a purchase attempt. `purchased` is the only success.
-enum PurchaseOutcome: Equatable {
-    case purchased
+enum PurchaseOutcome {
+    case purchased(VerifiedEntitlement, finish: @MainActor () async -> Void)
     case cancelled
     case pending
 }
@@ -44,6 +55,7 @@ final class PurchaseViewModel {
     private var firstLaunch: Date?
     private var verifiedPurchases: [VerifiedEntitlement] = []
     private var refreshGeneration: UInt64 = 0
+    @ObservationIgnored private var deliveredDuringRefresh: Set<String> = []
     @ObservationIgnored private var expiryTask: Task<Void, Never>?
 
 #if os(iOS)
@@ -66,7 +78,9 @@ final class PurchaseViewModel {
 
     var isTrialActive: Bool { access.trialActive }
     private(set) var checkingOut = false
-    var isYearlyActive: Bool { hasGrant(for: .yearlySubscription) }
+    var isYearlyActive: Bool {
+        verifiedPurchases.contains { $0.productID == PaidProduct.yearlySubscription.rawValue && isActive($0) }
+    }
     var isPurchased: Bool { access.hasVerifiedPurchase }
     /// True only for a verified lifetime purchase. A yearly subscription is a
     /// renewal, so its copy must not claim "forever".
@@ -134,8 +148,15 @@ final class PurchaseViewModel {
     func onAppLaunch() {
         guard !didStart else { return }
         didStart = true
-        storeManager.startTransactionListener { [weak self] in
-            await self?.refreshEntitlements()
+        storeManager.startTransactionListener { [weak self] grant in
+            guard let self else { return false }
+            if isActive(grant) {
+                applyTransaction(grant)
+            } else {
+                // An old subscription refund need not revoke a later renewal.
+                await refreshEntitlements()
+            }
+            return true
         }
         Task { await loadState() }
     }
@@ -160,18 +181,22 @@ final class PurchaseViewModel {
     }
 
     func restorePurchases() {
-        Task {
-            do {
-                try await storeManager.restore()
-                await refreshEntitlementsAfterGrant()
-                // A restore with no feedback reads as a dead button. Say what
-                // Apple found, either way.
-                restoreMessage = isPurchased
-                    ? "Purchases restored. Film rendering is unlocked."
-                    : "No purchases were found for this Apple Account."
-            } catch {
-                purchaseError = error.localizedDescription
+        Task { await restoreAccess() }
+    }
+
+    func restoreAccess() async {
+        do {
+            try await storeManager.restore()
+            await refreshEntitlements(afterSync: true)
+            if isLifetimePurchased {
+                restoreMessage = "Lifetime restored. Film rendering is unlocked."
+            } else if isYearlyActive {
+                restoreMessage = "Yearly restored. Film rendering is unlocked."
+            } else {
+                restoreMessage = "No purchases were found for this Apple Account."
             }
+        } catch {
+            purchaseError = error.localizedDescription
         }
     }
 
@@ -185,7 +210,7 @@ final class PurchaseViewModel {
         Task {
             do {
                 try await storeManager.presentOfferCodeRedeemSheet()
-                await refreshEntitlementsAfterGrant()
+                await refreshEntitlements(afterSync: true)
             } catch {
                 purchaseError = error.localizedDescription
             }
@@ -226,15 +251,20 @@ final class PurchaseViewModel {
 
     func checkout(_ product: PaidProduct) async {
         guard !checkingOut, !isLifetimePurchased, product == .lifetime || !isPurchased else { return }
+        purchaseError = nil
         checkingOut = true
         defer { checkingOut = false }
         do {
             switch try await storeManager.purchase(product) {
-            case .purchased:
-                await refreshEntitlementsAfterGrant(for: product)
-                if !hasGrant(for: product), !Task.isCancelled {
-                    purchaseError = "The App Store confirmed the purchase. Use Restore Purchases instead of buying again."
+            case .purchased(let grant, let finish):
+                // The transaction itself is signed proof. Do not throw it away and
+                // depend on a second StoreKit read to rediscover this purchase.
+                guard grant.productID == product.rawValue, isActive(grant) else {
+                    purchaseError = "The purchase didn’t verify for this plan. Use Restore Purchases instead of buying again."
+                    return
                 }
+                applyTransaction(grant)
+                await finish()
             case .pending:
                 purchaseError = "Your purchase is pending approval."
             case .cancelled:
@@ -256,44 +286,56 @@ final class PurchaseViewModel {
         lifetimePrice = PurchasePriceText.resolved(storeManager.displayPrice(for: .lifetime))
     }
 
-    /// A previous plan is not proof that the plan just purchased was delivered.
-    private func hasGrant(for product: PaidProduct?) -> Bool {
-        guard let product else { return isPurchased }
-        return AppAccessPolicy.evaluate(distribution: distribution, firstLaunch: firstLaunch, now: now(),
-            verifiedEntitlements: verifiedPurchases.filter { $0.productID == product.rawValue }).hasVerifiedPurchase
+    private func isActive(_ grant: VerifiedEntitlement) -> Bool {
+        AppAccessPolicy.evaluate(distribution: distribution, firstLaunch: firstLaunch, now: now(),
+                                 verifiedEntitlements: [grant]).hasVerifiedPurchase
     }
 
-    private func refreshEntitlementsAfterGrant(for product: PaidProduct? = nil) async {
-        for attempt in 0...24 {
+    private func applyTransaction(_ grant: VerifiedEntitlement) {
+        // An older read is still useful for the other plan and the install date.
+        deliveredDuringRefresh.insert(grant.productID)
+        let otherPlans = verifiedPurchases.filter { $0.productID != grant.productID }
+        apply(otherPlans + [grant], distribution: distribution, firstLaunch: firstLaunch)
+    }
+
+    private func currentPurchases() async -> [VerifiedEntitlement] {
+        var grants = await storeManager.verifiedEntitlements()
+        // An active Yearly can mask a missing Lifetime on a partial read. Ask
+        // StoreKit directly for current ownership, not purchase history.
+        if !grants.contains(where: { $0.productID == PaidProduct.lifetime.rawValue }),
+           let lifetime = await storeManager.currentLifetime(),
+           lifetime.productID == PaidProduct.lifetime.rawValue, isActive(lifetime) {
+            grants.append(lifetime)
+        }
+        return grants
+    }
+
+    private func refreshEntitlements(afterSync: Bool = false) async {
+        refreshGeneration &+= 1
+        let generation = refreshGeneration
+        deliveredDuringRefresh.removeAll()
+        let expected = Set(verifiedPurchases.filter { isActive($0) }.map(\.productID))
+        let resolved = await storeManager.resolveDistribution()
+        let anchor = storeManager.firstLaunchDate
+        let retries = afterSync ? 24 : 3
+        for attempt in 0...retries {
             if attempt > 0 {
                 do { try await sleep(retryInterval) } catch { return }
             }
-            await refreshEntitlements(retryEmpty: false)
-            if hasGrant(for: product) { return }
-        }
-    }
-
-    private func refreshEntitlements(retryEmpty: Bool = true) async {
-        refreshGeneration &+= 1
-        let generation = refreshGeneration
-        let resolved = await storeManager.resolveDistribution()
-        let anchor = storeManager.firstLaunchDate
-        let entitlements = await storeManager.verifiedEntitlements()
-        guard generation == refreshGeneration else { return }
-
-        // A prior grant warrants a retry, never access during the wait.
-        let wasPurchased = isPurchased
-        apply(entitlements, distribution: resolved, firstLaunch: anchor)
-        guard retryEmpty, entitlements.isEmpty, wasPurchased || !canRender else { return }
-        for _ in 0..<3 {
-            do { try await sleep(retryInterval) } catch { return }
             guard generation == refreshGeneration else { return }
-            let recovered = await storeManager.verifiedEntitlements()
+            var grants = await currentPurchases()
             guard generation == refreshGeneration else { return }
-            if !recovered.isEmpty {
-                apply(recovered, distribution: resolved, firstLaunch: anchor)
-                return
+            // A checkout or update delivered during this read supersedes only
+            // its own row. The next independent refresh trusts StoreKit again.
+            if !deliveredDuringRefresh.isEmpty {
+                grants.removeAll { deliveredDuringRefresh.contains($0.productID) }
+                grants += verifiedPurchases.filter { deliveredDuringRefresh.contains($0.productID) }
             }
+            // Remove absent grants before waiting. Yearly alone is not evidence
+            // that a previously verified Lifetime has been recovered.
+            apply(grants, distribution: resolved, firstLaunch: anchor)
+            let active = Set(grants.filter { isActive($0) }.map(\.productID))
+            if expected.isSubset(of: active) && (isPurchased || (!afterSync && canRender)) { return }
         }
     }
 
