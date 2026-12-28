@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// AD-1: Purchase/settings screen — 20-day evaluation, $4.99/year, $9.99 lifetime.
+/// Settings and StoreKit checkout. Only the store supplies customer prices.
 struct PurchaseView: View {
     @State var viewModel: PurchaseViewModel
     @Binding var showFramedPreview: Bool
@@ -22,6 +22,7 @@ struct PurchaseView: View {
     /// Supplied by the active camera owner at the current session rate.
     var availableCaptureFormats: [CaptureFormat] = []
     var stockLibrary: FilmStockLibrary? = nil
+    var openPricing = false
     /// Reads the live camera owner again when the picker commits a choice.
     var canChangeCameraUIStyle: () -> Bool = { true }
     @State private var pricingExpanded = false
@@ -82,6 +83,11 @@ struct PurchaseView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 24) {
+                        // A direct entry must not depend on scroll timing or camera readiness.
+                        if openPricing {
+                            pricingDisclosure
+                                .id(Self.pricingAnchor)
+                        }
                         // Access status, and the way to the purchase options.
                         trialStatusSection(revealPricing: {
                             pricingExpanded = true
@@ -111,8 +117,10 @@ struct PurchaseView: View {
 
                         // App info
                         appInfoSection
-                        pricingDisclosure
-                            .id(Self.pricingAnchor)
+                        if !openPricing {
+                            pricingDisclosure
+                                .id(Self.pricingAnchor)
+                        }
                         legalDisclosure
                     }
                     .padding()
@@ -120,6 +128,7 @@ struct PurchaseView: View {
             }
             .navigationTitle("Settings")
             .onAppear {
+                if openPricing { pricingExpanded = true }
                 viewModel.onAppear()
             }
             .onDisappear {
@@ -218,7 +227,7 @@ struct PurchaseView: View {
                 .font(NitrateTypography.font(.title2).bold())
             // Literal: this period is included, it does not turn into a
             // subscription by itself, and nothing is charged when it ends.
-            Text("Film rendering is included. No charge, and nothing starts a subscription.")
+            Text("Film rendering is free for 20 days from first launch. After that, choose Yearly or Lifetime to keep rendering. Capture stays free. You won’t be charged automatically.")
                 .font(NitrateTypography.font(.caption))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -339,13 +348,20 @@ struct PurchaseView: View {
                     : "The App Store hasn’t returned the \(missing) price yet.")
             }
 
+            if !viewModel.isLifetimePurchased || viewModel.isYearlyActive {
+                Text("Yearly renews automatically unless canceled. Manage or cancel it in your Apple Account under Subscriptions.")
+                    .font(NitrateTypography.font(.caption))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             // Yearly subscription
             Button(action: viewModel.purchaseSubscription) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Yearly")
                             .font(NitrateTypography.font(.body).bold())
-                        Text("Film rendering, cancel anytime")
+                        Text("Film rendering for one year")
                             .font(NitrateTypography.font(.caption))
                             .foregroundStyle(.secondary)
                     }
@@ -390,9 +406,12 @@ struct PurchaseView: View {
             .disabled(viewModel.checkingOut || viewModel.isLifetimePurchased || viewModel.lifetimePrice == nil)
 
             if viewModel.isYearlyActive {
-                Text("Buying Lifetime doesn’t cancel Yearly. Manage renewal in Apple subscriptions.")
+                Text("Buying Lifetime doesn’t cancel Yearly.")
                     .font(NitrateTypography.font(.caption))
                     .foregroundStyle(.secondary)
+            }
+            if viewModel.checkingOut {
+                ProgressView("Waiting for the App Store…")
             }
             accountActionsRow
                 .disabled(viewModel.checkingOut)
@@ -403,12 +422,12 @@ struct PurchaseView: View {
     /// an Apple offer code. Both are always shown on a checkout channel so a
     /// customer with an existing grant or a code is never stuck at the paywall.
     private var accountActionsRow: some View {
-        HStack(spacing: 16) {
-            Button("Restore Purchases") {
-                viewModel.restorePurchases()
+        VStack(spacing: 0) {
+            Button(action: viewModel.restorePurchases) {
+                Text("Restore Purchases").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
             }
-            Button("Redeem Code") {
-                viewModel.redeemOfferCode()
+            Button(action: viewModel.redeemOfferCode) {
+                Text("Redeem Code").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
             }
         }
         .font(NitrateTypography.font(.caption))

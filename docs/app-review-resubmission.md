@@ -1,6 +1,14 @@
-# App Review resubmission: beta UI and missing purchases
+# App Review resubmission: camera availability and purchases
 
-Applies to rejection of submission `b20af7c0-0344-4a1e-ae04-0e5011dbde92`, reviewed November 10, 2026, version 1.0 (74).
+For the December 2 report on 0.9.8 (194), verify navigation on an iPad without the required capture format. The previous A16 check covered an older Dev build, not this candidate or the reviewer’s M3. Check the latest correspondence in App Store Connect before responding.
+
+Also covers the November 10 rejection of 1.0 (74), submission `b20af7c0-0344-4a1e-ae04-0e5011dbde92`.
+
+## Physical compatibility check
+
+- Start cold on a physical iPad in iPhone compatibility mode. If capture is unavailable, check **Pricing** opens expanded at the top of Settings. Dismiss, open **Open Develop**, select a supported RAW photo, develop, and verify the saved result. Return to Video and open the Settings gear. Check scroll and buttons at larger text sizes.
+- Repeat with camera permission denied. After backgrounding and returning, verify navigation, Restore Purchases and legal links. On supported hardware restore camera permission and verify capture recovers. No microphone permission should mean silent video, not a blocked app.
+- Verify local originals and queued work survive Photos denial and retry. Use disposable media. Do not reset purchase history or delete the installed app.
 
 ## Source corrections
 
@@ -16,7 +24,7 @@ The twenty-day local evaluation, pricing, and render-only gate are unchanged. Te
 ## Gates before upload
 
 1. Run `python3 scripts/verify.py verify`, then `python3 scripts/verify.py device`. No build or device claim is established by pure policy tests or a typecheck.
-2. Reconcile the source marketing version with the App Store Connect version being resubmitted (the rejection lists 1.0). This branch is based on main's 0.8.1 and prepared as the next patch, 0.8.2 (37); confirm the intended App Store version before replacement distribution. Follow `AGENTS.md`, regenerate, and inspect the packaged version. Xcode Cloud supplies its increasing distribution build counter; do not reuse build 74 or alter an existing archive.
+2. Match the replacement marketing version to the active App Store Connect record. Xcode Cloud assigns the distributed build number. Check the processed build; never reuse or edit an existing archive.
 3. Archive the **Nitrate / Release** scheme, not NitrateDev, DevRelease, or NitrateStoreKitTest. Inspect the built bundle ID `com.nitrate.app`, version/build, and actual UI. Neither DEBUG nor NITRATE_LOCAL_DEVELOPMENT may be active in the production archive.
 4. Upload the authorized replacement and select that exact processed build in the rejected App Store version. Existing build 74 does not acquire these source changes.
 
@@ -48,13 +56,9 @@ Capture the following; separate takes/accounts can demonstrate the two alternati
 
 If products are missing or a purchase fails, save the exact product error, app build, phone model, iOS version and account/product state; do not claim this rejection resolved from source tests.
 
-## Response draft — use only after the gates above pass
+## Review notes
 
-> We have removed the beta labels and unrestricted beta presentation from the submitted app. We corrected sandbox access handling so App Review can access the same Yearly and Lifetime purchase controls as customers, including during the evaluation period. Both products are loaded through StoreKit and use verified transactions. Restore Purchases remains available in Settings → Pricing.
->
-> We have resubmitted the corrected build with Nitrate Yearly and Nitrate Lifetime and attached physical-device recordings showing the core capture/render/save workflow, successful sandbox purchases, and restore. The app does not require an in-app account. Purchase controls are located at Settings → Pricing.
-
-Edit the draft to match what was actually verified and submitted. Do not send it before the recordings and replacement build exist.
+Use `launch/app-store-metadata.en-US.json` → `review_notes_draft` after checking the actual version, product membership, instructions and attached evidence. Never state that a device passed, a product is attached or an issue is resolved without evidence for this submission.
 
 ## Apple references
 

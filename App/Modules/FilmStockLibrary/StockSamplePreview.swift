@@ -434,7 +434,7 @@ final class PlateMetalView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let scale = window?.screen.scale ?? UIScreen.main.scale
+        let scale = window?.windowScene?.screen.scale ?? contentScaleFactor
         metalLayer.frame = bounds
         metalLayer.contentsScale = scale
         metalLayer.drawableSize = CGSize(width: bounds.width * scale, height: bounds.height * scale)

@@ -14,28 +14,21 @@ claim of film calibration has been supplied on the author's behalf.
 | Field | Proposed value | Validated length / limit |
 |---|---|---|
 | Name | nitrate.camera | 14 / 30 characters |
-| Subtitle | Film emulation for video | 24 / 30 characters |
+| Subtitle | Film looks for photos & video | 29 / 30 characters |
 | Primary category | Photo & Video | Proposal |
 | Secondary category | None | Proposal |
-| Promotional text | See JSON | 159 / 170 characters |
+| Promotional text | See JSON | 130 / 170 characters |
 | Keywords | See JSON | 84 / 100 UTF-8 bytes |
-| Factual description | See JSON | 1432 / 4000 characters |
+| Factual description | See JSON | 1616 / 4000 characters |
 
 Apple documents the name/subtitle constraints in App Information and the other
 text constraints in Platform Version Information. Keywords are limited in bytes,
 not simply characters. Recheck the final description after adding author copy.[1][2]
 
-The factual draft covers Apple Log 2, hardware eligibility, capture, deferred
-rendering, on-device processing and the actual access model. It does not advertise
-editing, live full-effect preview, cloud backup, sensor RAW, open-source licensing,
-an exact film match or compatibility with every iPhone. It avoids competitor names
-and film-company trademarks in search keywords.
+The draft separates supported RAW and Apple Log 2 imports from hardware-dependent capture. It links the same privacy, support and terms pages as Settings, and the description includes Apple’s Standard EULA. Verify the published pages, applicable EULA and all enabled locales before filing.
 
-### Owner fields intentionally unset
+### Owner fields
 
-- Support URL: a real public page with a working contact route, not a made-up address.
-- Privacy policy URL: a published policy approved by the owner.
-- Terms URL / EULA selection: choose and link the actual applicable terms.
 - Marketing URL: optional; omit until there is a real destination.
 - Copyright: legal rights-holder text, not inferred from the developer team name.
 - App Review contact, TestFlight feedback email and primary language confirmation.
@@ -56,10 +49,7 @@ Display names fit within 30 characters and both descriptions fit within the
 conservative 45-character IAP description limit. The final subscription-specific
 fields must also be checked in its own App Store Connect form.[3]
 
-The 4.99 / 9.99 values in `StoreKit/Nitrate.storekit` match the owner-approved
-US base prices and are used for local testing; App Store Connect remains the
-source of truth for every other storefront. No introductory offer is claimed or
-configured by this packet.
+The local StoreKit fixture is test data. Confirm actual prices in App Store Connect and compare with localized checkout.
 
 ## Review and TestFlight text
 
@@ -77,21 +67,18 @@ review screenshot or purchase/restore sandbox result has been created in this pa
 
 ## Privacy questionnaire worksheet — proposed, not filed
 
-The source scan found no custom networking client, analytics SDK, advertising
-integration, ML framework, external URL or in-app policy link. StoreKit handles
-purchases. `PrivacyInfo.xcprivacy` declares no tracking and an empty collected-data
-array; that manifest is not a substitute for completing the questionnaire.
+StoreKit handles purchases. LegalLinks supplies external policy, terms and support links. The privacy manifest does not replace the questionnaire.
 
 Apple defines on-device-only processing differently from collection and says
 developers need not disclose data Apple collects independently.[4]
 
 | Area | Source behavior | Proposed answer / action |
 |---|---|---|
-| Photos/video/audio | Captured and processed locally; Photos add permission requested for saving | Not developer-collected through this implementation |
+| Photos/video/audio | Captured and processed locally; add access for saves, optional read/write access for the selected RAW companion and possible iCloud download | Not developer-collected through this implementation |
 | Tracking/advertising | No integration found; manifest tracking is false | No tracking proposed |
 | Purchases | StoreKit verification and local access state; no developer server found | Do not invent a developer subscriber database |
 | Analytics/diagnostics | No third-party collector or upload found | No developer collection found in source scan |
-| Support feedback | Destination and workflow not chosen | Review before final answers; submitted footage or email can change obligations |
+| Support feedback | Support by email at the public contact address | Review before final answers; submitted footage or email can change obligations |
 | Photos/iCloud | App saves to the system photo library | Avoid promising that footage can never leave the phone; user-controlled Photos syncing/sharing is separate |
 
 If support uploads, analytics, crash services or a backend are added, reassess the
@@ -112,48 +99,12 @@ Dynamic Island iPhone table accepts portrait 1260×2736, 1290×2796 or 1320×286
 (and their landscape reversals); confirm the slot before upload. Do not stretch a
 smaller capture or fabricate camera output to fill it.[6]
 
-**Device-family mismatch:** both inspected Release and archive Info.plists declare
-`UIDeviceFamily = [1, 2]` (iPhone and iPad), while this packet describes an iPhone
-camera with strict Apple Log 2 requirements. Resolve this before screenshots and
-submission: either intentionally support/test iPad and supply its metadata/assets,
-or make an explicitly approved iPhone-only target change. No target change was
-made in this documentation pass.
-
-## Submission risks found during metadata reconciliation
-
-1. **Missing policy/terms links.** No external link or URL was found in the Swift
-   source. Policy hosting and an accessible in-app policy link remain unfinished.
-   Review subscription disclosures and applicable terms before submission.[5]
-2. **Purchase wording now matches the render-only gate.** `PurchaseView.swift` no
-   longer says “Unlock to continue using Nitrate” or “All features unlocked
-   forever”. The paid feature is named as film rendering throughout, an annual
-   subscriber is described as “subscription active” rather than permanently
-   unlocked, and recording is stated to stay free. TestFlight uses sandbox checkout;
-   a development preview price is not a live StoreKit price.
-3. **Local StoreKit testing now resolves the paywall directly.**
-   `StoreManager.resolveDistribution()` returns `.debug` before consulting
-   StoreKit in a normal Debug build, so the paywall is invisible; the
-   `-NitrateStoreKitTesting` opt-in now resolves straight to `.storeKitTesting`,
-   bypassing the receipt guard that would otherwise return `.development`.
-   Purchases and entitlements still run through real StoreKit. The remaining
-   step is an actual run of that flow (build and capture the UI), which is owned
-   by the coordinating agent.
-4. **Evaluation policy needs review.** Earlier guidance that Apple only permits
-   “free trial” to mean an introductory subscription offer was too broad. The
-   guidelines also describe a non-subscription time-based-trial mechanism. That
-   does not establish acceptance of this app's mixed subscription/lifetime,
-   local-timer model. Use literal evaluation wording; assess the implementation
-   against the applicable guidelines rather than relying on renaming it.[5]
-5. **Rights remain an owner decision.** Verify film-stock names, assets, code and
-   footage rights before the content-rights declaration. Do not imply endorsement.
-
-These are open issues, not a claim that App Review has rejected the app.
+The target is iPhone-only. Verify compatibility mode on a physical iPad anyway. Exercise both buttons on the camera unavailable panel, including at larger text sizes. Confirm the public pages are live, paid products are included, and the seller has rights to all media and stock names. Reconcile the app-owned 20-day period against the actual subscription and lifetime terms. It is not an Apple introductory offer.[5]
 
 ## Evidence anchors in the repository
 
 - `project.yml`: bundle ID, minimum OS, purpose strings and linked frameworks.
-- `App/Modules/CameraCapture/CameraPolicies.swift`: 3840×2160, Apple Log 2,
-  24 fps and ten-bit capture-format filter.
+- `App/Modules/CameraCapture/CameraPolicies.swift`: format and frame-rate filters; see CameraSession for Apple Log 2 and HLG eligibility.
 - `App/Modules/Purchase/AppAccessPolicy.swift`: product IDs, local 20-day
   duration, subscription expiry and lifetime entitlement behavior.
 - `App/Modules/Purchase/StoreManager.swift`: distribution resolution and StoreKit.

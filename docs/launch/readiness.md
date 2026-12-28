@@ -1,3 +1,5 @@
+> Historical launch audit. For current trial, payment, privacy and device requirements, use [the resubmission checklist](../app-review-resubmission.md).
+
 # Nitrate launch readiness
 
 Reviewed source: `150ca6f` (`dev`). Review completed October 15, 2026. **Verdict: not ready for external TestFlight or App Store submission yet.** This is a source-level assessment, not a new device certification or a percent-complete estimate.
@@ -28,7 +30,7 @@ The security review's “Critical” OS finding is a **compatibility/release blo
 | L05 | P1 rescue discoverability | **Fixed.** A validation-failed original is durably queued original-only (never rendered, reason retained) and the camera handoff is cleared only after acceptance; a failed Photos save survives restart with retry. A capture journal now also rescues a take whose process died before any queue entry existed. |
 | L06 | P1 private residual media | **Fixed.** Automatic frame-PNG dumping is removed; only an injected diagnostics hook runs. |
 | L07 | P1 submission/privacy preparation | No tracked app privacy manifest found; defaults, uptime and disk-capacity calls are present. | Map actual covered API uses to approved reasons, add manifest as a bundled resource, inspect privacy report/archive and validate upload. The Apple runbook contains official sources; no reason code is approved by this audit. |
-| L08 | P1 commercial contract | **Fixed for the intended beta.** Access comes from a verified StoreKit environment: TestFlight and Debug builds are unrestricted with no checkout, production requires a verified, non-revoked, non-expired purchase or the local 7-day evaluation. Capture admission is gated; recovery and export of captured footage are not. Real sandbox/App Store transaction testing is still outstanding. |
+| L08 | P1 commercial contract | **Superseded.** TestFlight and App Review use sandbox checkout with the same rendering gate as production. The 20-day included period does not start a subscription. Capture and original delivery remain free. |
 
 ## Gate B — resolve before public paid launch; assess during beta
 

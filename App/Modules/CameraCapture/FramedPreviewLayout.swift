@@ -34,7 +34,6 @@ enum PhotoPreviewLayout {
                             bottomControlsTop: CGFloat, horizontalInset: CGFloat = 8,
                             controlGap: CGFloat = 8) -> CGRect {
         let width = max(0, canvas.width)
-        let height = max(0, canvas.height)
         let inset = min(max(0, horizontalInset), width / 2)
         let top = min(max(topControlsBottom + max(0, controlGap), canvas.minY), canvas.maxY)
         let bottom = min(max(bottomControlsTop - max(0, controlGap), canvas.minY), canvas.maxY)

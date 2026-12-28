@@ -42,6 +42,30 @@ class ReleaseMetadataTests(unittest.TestCase):
                               [(lifetime, "non_consumable"),
                                ("com.nitrate.subscription.yearly", "auto_renewable_subscription")])
 
+    def test_privacy_prompts_cover_stills_video_and_paired_raw(self):
+        for settings in self.settings.values():
+            for key in ("NSCameraUsageDescription", "NSPhotoLibraryAddUsageDescription"):
+                text = settings["INFOPLIST_KEY_" + key].lower()
+                self.assertIn("video", text)
+                self.assertRegex(text, r"\bphotos?\b")
+            self.assertIn("RAW", settings["INFOPLIST_KEY_NSPhotoLibraryUsageDescription"])
+
+    def test_review_routes_and_disclosures_match_the_listing(self):
+        packet = json.loads((ROOT / "docs/launch/app-store-metadata.en-US.json").read_text())
+        description = packet["description_factual_draft"]
+        links = (ROOT / "App/Modules/Purchase/LegalLinks.swift").read_text()
+        for key in ("support_url", "privacy_policy_url", "terms_url"):
+            self.assertTrue(packet[key])
+            self.assertIn(packet[key], links)
+        for value in (packet["privacy_policy_url"], "apple.com/legal/internet-services/itunes/dev/stdeula/",
+                      "20 days", "renews automatically", "Develop", "RAW"):
+            self.assertIn(value, description)
+        for value in ("Open Develop", "Pricing", "Restore Purchases", "iPad", "com.nitrate.lifetime.unlock"):
+            self.assertIn(value, packet["review_notes_draft"])
+        for key, limit in (("subtitle", 30), ("promotional_text", 170), ("description_factual_draft", 4000)):
+            self.assertLessEqual(len(packet[key]), limit)
+        self.assertLessEqual(len(packet["keywords"].encode()), 100)
+
     def test_target_is_iphone_only(self):
         for name, settings in self.settings.items():
             with self.subTest(configuration=name):

@@ -20,7 +20,7 @@ Owner-only / approval required:
 - [ ] Confirm whether an app record already exists for the unchanged bundle ID. Do not create a duplicate or rename the identifier.
 - [ ] Account Holder accepts current agreements; decide territories and business setup. Paid distribution requires the relevant commercial setup; verify its state in Business rather than assuming it from development signing.[3][8]
 - [ ] Confirm support email, public privacy-policy location and support-page location.
-- [ ] Confirm monetization, actual prices, and what the local seven-day evaluation means. Do not describe a local app timer as an Apple-managed subscription offer without configuring and testing that offer.[5]
+- [ ] Confirm monetization, actual prices, and what the local 20-day evaluation means. Do not describe a local app timer as an Apple-managed subscription offer without configuring and testing that offer.[5]
 - [ ] Choose the repository licence deliberately. Public source currently has no general licence; do not advertise reuse rights before a licence decision.
 - [ ] Supply founder/mission copy and approve actual sample-footage use. These are not generated launch claims.
 

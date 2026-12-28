@@ -47,6 +47,17 @@ class PhotoFieldWiringTests(unittest.TestCase):
         modes = section(self.content, 'private func cameraModeRefusal(', 'private func canSelectCameraMode(')
         self.assertIn('cameraMode.selected == .photo || mode == .photo', modes)
 
+    def test_camera_failure_has_direct_pricing_route_and_compact_fallback(self):
+        panel = section(self.content, 'private func cameraUnavailablePanel(', 'private func renderErrorBanner(')
+        self.assertIn('Button("Pricing")', panel)
+        self.assertIn('openPricing = true', panel)
+        self.assertIn('showSettings = true', panel)
+        self.assertIn('ScrollView', panel)
+        self.assertNotIn('.cameraUpright()', panel)  # glyph-only transform must not move controls
+        self.assertIn('FrameRulerSlot(rect: bounds, rotationDegrees: statusRotationDegrees)', self.content)
+        self.assertIn('openPricing: openPricing', self.content)
+        self.assertIn('openPricing = false', self.content.split('onDismiss: {', 1)[1])
+
     def test_photo_shutter_resolves_current_library_gauge(self):
         callback = self.content.split('onPhotoCapture:', 1)[1].split('photoExposure:', 1)[0]
         self.assertIn('library.lastGauge(for:', callback)

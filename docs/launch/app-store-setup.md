@@ -33,7 +33,7 @@ Do not create a second app record. An identifier that has shipped can never be r
 
 Enter these yourself, in Apple's authenticated UI. Do not send bank details, tax IDs, passwords or keys through chat.
 
-If you are not selling yet, you can still ship a free app — skip the agreement and the two purchase products, and the access policy will treat every production user as being on the local 7-day evaluation.
+Do not ship these purchase controls without both products configured. After the included period, rendering requires verified access.
 
 ## Step 2 — Create the app record
 
@@ -59,7 +59,7 @@ In App Store Connect → **Apps** → **+** → **New App**:[3]
 
 Use `app-store-metadata.md` for the reviewed handoff and open submission risks;
 `app-store-metadata.en-US.json` contains draft pasteable values, not an API import.
-The owner still supplies narrative, real contact/policy destinations and prices.
+Verify contact details, policy destinations, pricing and storefronts against the live record.
 Do not treat these drafts as metadata already saved in App Store Connect.
 
 | Item | Notes |
@@ -94,11 +94,9 @@ Test the products with a sandbox account before relying on them; sandbox purchas
 Before uploading, test the paywall locally against the StoreKit fixture in
 `StoreKit/Nitrate.storekit` — see `storekit-testing.md`. Run the dedicated
 **`NitrateStoreKitTest`** scheme (it launches a Debug build with
-`-NitrateStoreKitTesting`); the plain `Nitrate` scheme is unrestricted and never
-shows the paywall. The fixture exercises evaluation, purchase, restore, expiry and
-refund without any product existing in App Store Connect, and it is the only way
-to see the paywall before a real App Store build, because a development install is
-deliberately unrestricted.
+`-NitrateStoreKitTesting`). Normal local Debug bypasses checkout. The fixture
+can test purchases independently of live products; repeat with TestFlight for
+the actual sandbox catalog and signed transactions.
 
 ```sh
 cd ~/projects/untitled-ios-film-emulation-app
@@ -119,7 +117,7 @@ Note that Apple's current requirements state uploads must be built with Xcode 26
 2. Complete **Test Information**: beta description, what to test, and a feedback email.[1]
 3. **Internal testing:** add yourself — internal testers are users of your own App Store Connect account, so as a solo developer that is just you. Up to 100 are allowed.[18]
 4. **External testing:** add testers or a public link. The **first build of an app goes to Beta App Review** before external testers can install it; builds remain testable for up to 90 days.[1]
-5. TestFlight purchases run in Apple's sandbox. Because Nitrate grants unrestricted access in a genuine TestFlight install, testers are never asked to check out at all.[14]
+5. TestFlight uses Apple’s sandbox. Test both plans and Restore Purchases without a development bypass.[14]
 
 ## Step 9 — Submit for review
 
